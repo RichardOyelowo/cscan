@@ -9,8 +9,6 @@
 ScanResults scan_file(FILE *file, char *buffer, size_t size) {
     ScanResults result = {0, 0, 0};
 
-    printf("\n...... Scanning ......\n\n");
-
     char *current = buffer;
 
     while (fgets(buffer, size, file) != NULL) {
