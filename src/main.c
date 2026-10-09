@@ -1,6 +1,6 @@
 #include "../include/scanner.h"
 #include <stdio.h>
-#include <string.h>
+
 
 int process_file(char *file, ScanResults *result) {
     char buffer[100];
