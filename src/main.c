@@ -59,7 +59,7 @@ int process_dir(char *path) {
         }
 
         if (process_file(fullpath, &file_result) == 0) {
-            printf("\nFile %s:\nLine Count: %d\nWord Count: %d\nChar Count: %d\n",
+            printf("\n%s: Line Count: %d Word Count: %d Char Count: %d\n",
                 fullpath,file_result.lines_count,file_result.word_count,file_result.char_count);
         }
         free(fullpath);
@@ -89,7 +89,7 @@ int main(int argc, char *argv[]) {
         }
 
         if (process_file(argv[i+1], &result[i]) == 0) {
-            printf("\nFile %s\nLine Count: %d\nWord Count: %d\nChar Count: %d\n",
+            printf("\n%s: Line Count: %d Word Count: %d Char Count: %d\n",
                 argv[i + 1],result[i].lines_count,
                 result[i].word_count,result[i].char_count);
         } 
