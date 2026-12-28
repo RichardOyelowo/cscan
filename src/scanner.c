@@ -9,18 +9,18 @@
 ScanResults scan_file(FILE *file, char *buffer, size_t size) {
     ScanResults result = {0, 0, 0};
 
-    char *current = buffer;
+    size_t bytes_read;
 
-    while (fgets(buffer, size, file) != NULL) {
-        result.char_count += strlen(buffer);
-        result.lines_count++;
+    while ((bytes_read = fread(buffer, 1, size, file)) > 0) {
+        result.bytes_count += bytes_read;
 
-        int i = 0;
         int in_word = 0;
         
-        while (buffer[i] != '\0') {
+        for (size_t i = 0; i < bytes_read; i++) {
+            if (buffer[i] == '\n') {
+                result.lines_count++;
 
-            if (!isspace(buffer[i])) {
+            } else if (!isspace((unsigned char)buffer[i])) {
                 if (in_word == 0) {
                     result.word_count++;
                     in_word = 1;
@@ -28,9 +28,8 @@ ScanResults scan_file(FILE *file, char *buffer, size_t size) {
             } else {
                 in_word = 0;
             }
-
-            i++;
         }
+
     }
     return result;
 }

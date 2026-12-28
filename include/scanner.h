@@ -6,7 +6,7 @@
 typedef struct {
     int lines_count;
     int word_count;
-    int char_count;
+    int bytes_count;
 } ScanResults;
 
 ScanResults scan_file(FILE *file, char *buffer, size_t size);

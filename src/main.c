@@ -60,7 +60,7 @@ int process_dir(char *path) {
 
         if (process_file(fullpath, &file_result) == 0) {
             printf("\n%s: Line Count: %d Word Count: %d Char Count: %d\n",
-                fullpath,file_result.lines_count,file_result.word_count,file_result.char_count);
+                fullpath,file_result.lines_count,file_result.word_count,file_result.bytes_count);
         }
         free(fullpath);
     }
@@ -91,7 +91,7 @@ int main(int argc, char *argv[]) {
         if (process_file(argv[i+1], &result[i]) == 0) {
             printf("\n%s: Line Count: %d Word Count: %d Char Count: %d\n",
                 argv[i + 1],result[i].lines_count,
-                result[i].word_count,result[i].char_count);
+                result[i].word_count,result[i].bytes_count);
         } 
         else {
             printf("\n--e:'%s' scan failed--\n", argv[i + 1]);
