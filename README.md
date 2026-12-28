@@ -33,7 +33,7 @@ Directories are walked recursively. Symlinks are reported on stderr and skipped,
 make test
 ```
 
-`tests/run.sh` builds inputs and compares every count against `wc -l -w -c`: plain text, an empty file, no trailing newline, a word longer than the read buffer, mixed whitespace, NUL bytes, a nested directory with a total line, a symlink, a missing path, and the usage error. CI runs it on Ubuntu and macOS with `-Werror`.
+`tests/run.sh` builds inputs and compares every count against `wc -l -w -c`: plain text, an empty file, no trailing newline, a word longer than the read buffer, mixed whitespace, NUL bytes, a nested directory with a total line, a symlink, a missing path, and the usage error. CI runs it on Ubuntu with `-Werror`; the same suite passes on macOS with clang.
 
 ## Limitations
 
