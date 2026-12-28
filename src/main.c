@@ -1,103 +1,110 @@
-#include "../include/scanner.h"
-#include <sys/stat.h>
+#define _GNU_SOURCE
+#include <dirent.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <dirent.h>
+#include <sys/stat.h>
+#include "../include/scanner.h"
 
+#define CHUNK 65536
 
-int process_file(char *file, ScanResults *result) {
-    char buffer[100];
-    FILE *tmp = fopen(file, "r");
+static ScanResults totals;
+static int file_count;
+static int failures;
 
-    if (!tmp)
+static void print_result(const char *path, const ScanResults *r) {
+    printf("%8ld %8ld %8ld %s\n", r->lines_count, r->word_count, r->bytes_count, path);
+}
+
+static int process_file(const char *path) {
+    static char buffer[CHUNK];
+    FILE *fp = fopen(path, "rb");
+    if (!fp) {
+        fprintf(stderr, "cscan: %s: %s\n", path, strerror(errno));
+        failures++;
         return 1;
+    }
 
-    *result = scan_file(tmp, buffer, sizeof(buffer));
-    
-    fclose(tmp);
+    ScanResults r = scan_file(fp, buffer, sizeof(buffer));
+    if (ferror(fp)) {
+        fprintf(stderr, "cscan: %s: read error\n", path);
+        fclose(fp);
+        failures++;
+        return 1;
+    }
+    fclose(fp);
+
+    print_result(path, &r);
+    totals.lines_count += r.lines_count;
+    totals.word_count += r.word_count;
+    totals.bytes_count += r.bytes_count;
+    file_count++;
     return 0;
 }
 
-int process_dir(char *path) {
-    DIR *dir = opendir(path);
-    struct dirent *tmp;
+static void process_path(const char *path);
 
+static void process_dir(const char *path) {
+    DIR *dir = opendir(path);
     if (!dir) {
-        printf("\n--- e:error scanning directory----\n");
-        return 1;
+        fprintf(stderr, "cscan: %s: %s\n", path, strerror(errno));
+        failures++;
+        return;
     }
 
-    while ((tmp = readdir(dir)) != NULL) {
-        ScanResults file_result;
-        char *fullpath;
-        struct stat path_info;
-
-        // checks for non file and dir returns
-        if (strcmp(tmp->d_name, ".") == 0 || strcmp(tmp->d_name, "..") == 0)
+    struct dirent *entry;
+    while ((entry = readdir(dir)) != NULL) {
+        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
             continue;
-                
-        if (asprintf(&fullpath, "%s/%s", path, tmp->d_name) == -1) {
-            printf("\n----- e:error creating path -----\n");
+
+        char *full = NULL;
+        if (asprintf(&full, "%s/%s", path, entry->d_name) == -1) {
+            fprintf(stderr, "cscan: out of memory\n");
+            failures++;
             continue;
         }
-
-        if (stat(fullpath, &path_info) != 0) {
-            free(fullpath);
-            continue;
-        }
-
-        if (S_ISDIR(path_info.st_mode)) {
-            process_dir(fullpath);
-            free(fullpath);
-            continue;
-        }
-
-        if (!S_ISREG(path_info.st_mode)) {
-            free(fullpath);
-            continue;
-        }
-
-        if (process_file(fullpath, &file_result) == 0) {
-            printf("\n%s: Line Count: %d Word Count: %d Char Count: %d\n",
-                fullpath,file_result.lines_count,file_result.word_count,file_result.bytes_count);
-        }
-        free(fullpath);
+        process_path(full);
+        free(full);
     }
     closedir(dir);
-    return 0;
+}
+
+/* lstat, not stat: a symlink is reported and skipped rather than followed,
+ * so a link cycle cannot make the walk run forever. */
+static void process_path(const char *path) {
+    struct stat st;
+    if (lstat(path, &st) != 0) {
+        fprintf(stderr, "cscan: %s: %s\n", path, strerror(errno));
+        failures++;
+        return;
+    }
+    if (S_ISLNK(st.st_mode)) {
+        fprintf(stderr, "cscan: %s: symlink skipped\n", path);
+        return;
+    }
+    if (S_ISDIR(st.st_mode)) {
+        process_dir(path);
+        return;
+    }
+    if (S_ISREG(st.st_mode)) {
+        process_file(path);
+        return;
+    }
+    fprintf(stderr, "cscan: %s: not a regular file\n", path);
 }
 
 int main(int argc, char *argv[]) {
     if (argc < 2) {
-        printf("\n----- e: Missing Filename in args -----\n");
-        return 0;
+        fprintf(stderr, "usage: cscan <file-or-directory>...\n");
+        return 2;
     }
 
-    printf("\n...... Scanning ......");
-    ScanResults result[argc - 1];
-    struct stat path_data;
+    for (int i = 1; i < argc; i++)
+        process_path(argv[i]);
 
-    for (int i = 0; i < argc - 1; i++) {
-        if (stat(argv[i+1], &path_data) != 0) {
-            continue;
-        }
+    if (file_count > 1)
+        print_result("total", &totals);
 
-        if (S_ISDIR(path_data.st_mode)) {
-            process_dir(argv[i+1]);
-            continue;
-        }
-
-        if (process_file(argv[i+1], &result[i]) == 0) {
-            printf("\n%s: Line Count: %d Word Count: %d Char Count: %d\n",
-                argv[i + 1],result[i].lines_count,
-                result[i].word_count,result[i].bytes_count);
-        } 
-        else {
-            printf("\n--e:'%s' scan failed--\n", argv[i + 1]);
-        }
-
-    }
-
-    return 0;
+    return failures ? 1 : 0;
 }

@@ -1,44 +1,41 @@
 # cscan
 
-cscan recursively scans files and directories, counting lines, words, and characters. It is a small C program built on raw POSIX calls — `opendir`, `readdir`, `stat`, `fgets` — with no external dependencies.
+[![CI](https://github.com/RichardOyelowo/cscan/actions/workflows/ci.yml/badge.svg)](https://github.com/RichardOyelowo/cscan/actions/workflows/ci.yml)
 
-I wrote it to learn directory traversal and file I/O in C, and to have a `wc`-like tool that handles directories without piping through `find`.
+Line, word, and byte counts for files and whole directory trees. `wc` that walks directories itself, in about 150 lines of C11 on POSIX calls (`opendir`, `readdir`, `lstat`, `fread`) with no dependencies.
 
-## Quick start
+```
+$ cscan src include
+       4       22      279 src/scanner.c
+     113      348     2805 src/main.c
+      15       25      228 include/scanner.h
+     132      395     3312 total
+```
+
+## Build and run
 
 ```bash
 make
-./main <file-or-directory> [<file-or-directory>...]
+./cscan <file-or-directory>...
 ```
 
-Examples:
+Exit status is 0 when every path was counted, 1 if any path failed (the rest are still counted), and 2 for a usage error. Errors go to stderr, counts to stdout, so `cscan dir 2>/dev/null | sort -n` works.
+
+## How counting works
+
+Files are read in 64 KiB chunks with `fread`. Newlines are counted per byte. A word is a run of non-whitespace, and the in-word state carries across chunk boundaries, so a word split by the buffer edge counts once. Bytes come from what `fread` returned, not `strlen`, so NUL bytes in binary files count and do not stop the scan.
+
+Directories are walked recursively. Symlinks are reported on stderr and skipped, never followed, so a link cycle cannot make the walk run forever. Sockets, FIFOs, and devices are skipped the same way.
+
+## Tests
 
 ```bash
-./main src/main.c
-./main src/
-./main file1.c file2.c dir/
+make test
 ```
 
-## Building
+`tests/run.sh` builds inputs and compares every count against `wc -l -w -c`: plain text, an empty file, no trailing newline, a word longer than the read buffer, mixed whitespace, NUL bytes, a nested directory with a total line, a symlink, a missing path, and the usage error. CI runs it on Ubuntu and macOS with `-Werror`.
 
-```bash
-make
-```
+## Limitations
 
-The Makefile uses `-Wall -Wextra -g`. The binary is `main` in the project root.
-
-## Project structure
-
-```
-include/scanner.h   # ScanResults struct and scan_file prototype
-src/scanner.c       # Line/word/char counting logic
-src/main.c          # CLI, directory traversal, argument handling
-```
-
-## Known limitations
-
-- Fixed 100-byte buffer in `scan_file`. Long lines are split across reads, so word counts on very long lines may be off by one at the boundary.
-- No flags. Output format is fixed.
-- Error messages go to stdout, not stderr.
-- Does not follow symlinks (treats them as regular files if `S_ISREG` passes, skips otherwise).
-- No test suite.
+- Byte counts only; there is no character count for multibyte encodings.
+- Output format is fixed and there are no flags.
